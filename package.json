@@ -1,17 +1,54 @@
 {
   "name": "whatsapp-voice-to-text",
-  "version": "1.0.0",
-  "description": "Transcribe every voice message of an exported WhatsApp chat at once, on your own computer. One command, no Python, no FFmpeg, no API key.",
-  "type": "module",
-  "bin": { "whatsapp-voice-to-text": "bin/cli.js" },
-  "files": ["bin", "src"],
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test" },
-  "keywords": ["whatsapp", "whatsapp-export", "voice-messages", "voice-notes", "transcription", "speech-to-text", "whisper", "opus", "local", "cli"],
+  "version": "1.1.0",
+  "description": "Transcribe every voice message of an exported WhatsApp chat at once, on your own computer. One command, no Python, no API key.",
+  "keywords": [
+    "whatsapp",
+    "whatsapp-export",
+    "voice-messages",
+    "voice-notes",
+    "transcription",
+    "speech-to-text",
+    "whisper",
+    "opus",
+    "local",
+    "cli"
+  ],
+  "homepage": "https://github.com/okandredaniel/whatsapp-voice-to-text#readme",
+  "bugs": "https://github.com/okandredaniel/whatsapp-voice-to-text/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/okandredaniel/whatsapp-voice-to-text.git"
+  },
   "license": "MIT",
+  "author": "André Daniel (https://andredaniel.dev)",
+  "type": "module",
+  "bin": {
+    "whatsapp-voice-to-text": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "test:speech": "node --test test/speech/speech.test.js",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
     "ogg-opus-decoder": "1.7.5",
     "yauzl": "3.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "yazl": "3.3.1"
   }
 }

@@ -1,45 +1,36 @@
 // Puts each transcript under the message that carried the recording.
-//
-// WhatsApp writes dates and the word for "attached" in the phone's own
-// language, so nothing here reads either. A line belongs to a recording when it
-// holds the recording's file name, which is the same in every language.
+import { recordingsInLine } from "./recordings.js";
 
-/** The recordings a chat names, in the order they were sent. */
-export function recordingsInOrder(text, recordings) {
-  const found = [];
-  const left = new Set(recordings);
-  for (const line of text.split(/\r?\n/)) for (const name of namesIn(line, left)) { found.push(name); left.delete(name); }
-  return found;
-}
-
-/** The chat's text with every transcript in place; recordings the text never names go at the end. */
+/** The chat's text with every transcript in place. Recordings the text never names go at the end. */
 export function chatWithTranscripts(text, transcripts) {
-  const left = new Set(transcripts.keys());
-  const out = [];
+  const pending = new Set(transcripts.keys());
+  const lines = [];
   for (const line of text.split(/\r?\n/)) {
-    out.push(line);
-    for (const name of namesIn(line, left)) { out.push(asBlock(transcripts.get(name))); left.delete(name); }
+    lines.push(line);
+    for (const name of recordingsInLine(line, pending)) {
+      lines.push(transcriptLine(transcripts.get(name)));
+      pending.delete(name);
+    }
   }
-  if (left.size > 0) {
-    out.push("", "Recordings the chat text does not name:");
-    for (const name of left) out.push(name, asBlock(transcripts.get(name)));
+  if (pending.size > 0) {
+    lines.push("", "Recordings the chat text does not name:");
+    for (const name of pending) lines.push(name, transcriptLine(transcripts.get(name)));
   }
-  return out.join("\n");
+  return lines.join("\n");
 }
 
-const FILE_NAME = /[^\s<>:"/\\|?*\u200e\u200f]+\.(?:opus|ogg|m4a|aac|mp3|amr|wav)/gi;
+/** Whether this tool wrote the text. */
+export const hasTranscripts = (text) => /^ {4}\[voice message[,\]]/m.test(text);
 
-function namesIn(line, names) {
-  if (!/\.(opus|ogg|m4a|aac|mp3|amr|wav)/i.test(line)) return [];
-  const exact = (line.match(FILE_NAME) ?? []).filter((name) => names.has(name));
-  // A file sent as a document can have spaces in its name.
-  return exact.length > 0 ? [...new Set(exact)] : [...names].filter((name) => name.includes(" ") && line.includes(name));
+function transcriptLine({ seconds, text, problem, damaged }) {
+  if (problem) return `    [voice message] (${problem})`;
+  const note = damaged ? " (part of this recording is damaged, so words may be missing)" : "";
+  return `    [voice message, ${clock(seconds)}] ${text || "(no speech heard)"}${note}`;
 }
-
-const asBlock = ({ seconds, text, problem }) => `    [voice message${seconds ? `, ${clock(seconds)}` : ""}] ${problem ? `(${problem})` : text || "(no speech heard)"}`;
 
 export function clock(seconds) {
   const whole = Math.round(seconds);
-  const [h, m, s] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60];
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  const two = (value) => String(value).padStart(2, "0");
+  const [hours, minutes, rest] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60];
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`;
 }

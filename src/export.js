@@ -1,71 +1,137 @@
 // Opens a WhatsApp export, a .zip or the folder it was unpacked to, and reads
 // one file at a time: an export can be larger than the computer's memory.
-import { createReadStream } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+// Nothing is ever unpacked to disk.
+import { open, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
 import yauzl from "yauzl";
 
-const RECORDING = /\.(opus|ogg|m4a|aac|mp3|amr|wav)$/i;
+import { UserError } from "./errors.js";
+import { isRecording, recordingsInOrder } from "./recordings.js";
+import { hasTranscripts } from "./write.js";
 
-export const isRecording = (name) => RECORDING.test(name);
+/** Far above any voice message. A small .zip can claim to hold a file of any size. */
+export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
-/** `read(name)` gives the bytes of one file and `size(name)` their count; `names` holds every file name, without folders. */
+/**
+ * `names` holds every file, `size(name)` gives its bytes as a count and
+ * `read(name)` as a Buffer. Call `close()` at the end.
+ */
 export async function openExport(source) {
   const info = await stat(source).catch(() => null);
   if (!info) throw new UserError(`There is no file or folder at ${source}`);
-  return info.isDirectory() ? openFolder(source) : openZip(source);
-}
-
-/** Something the person can act on: shown as one line, with no stack. */
-export class UserError extends Error {}
-
-async function openFolder(folder) {
-  const names = (await readdir(folder, { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name);
-  const sizes = new Map(await Promise.all(names.map(async (name) => [name, (await stat(path.join(folder, name))).size])));
-  return { names, size: (name) => sizes.get(name), read: (name) => readFile(path.join(folder, name)), close: () => {} };
-}
-
-async function openZip(file) {
-  const head = await firstBytes(file, 2);
-  if (head !== "PK") throw new UserError(`${path.basename(file)} is not a .zip. Choose the file WhatsApp made with "Export chat", "Attach media".`);
-  const zip = await promisify(yauzl.open)(file, { lazyEntries: true, autoClose: false });
-  const entries = new Map();
-  await new Promise((resolve, reject) => {
-    zip.on("entry", (entry) => {
-      const name = entry.fileName.split("/").pop();
-      if (name && !entry.fileName.startsWith("__MACOSX/")) entries.set(name, entry);
-      zip.readEntry();
-    });
-    zip.on("end", resolve);
-    zip.on("error", reject);
-    zip.readEntry();
-  });
-  const openEntry = promisify(zip.openReadStream.bind(zip));
+  const { files, size, read, close } = info.isDirectory() ? await openFolder(source) : await openZip(source);
   return {
-    names: [...entries.keys()],
-    size: (name) => entries.get(name).uncompressedSize,
-    read: async (name) => Buffer.concat(await (await openEntry(entries.get(name))).toArray()),
-    close: () => zip.close(),
+    names: [...files.keys()],
+    size: (name) => size(files.get(name)),
+    read: async (name) => {
+      if (size(files.get(name)) > MAX_FILE_BYTES)
+        throw new Error("the file is too large to be a voice message");
+      return read(files.get(name));
+    },
+    close,
   };
 }
 
-async function firstBytes(file, count) {
-  const chunks = await createReadStream(file, { end: count - 1 }).toArray();
-  return Buffer.concat(chunks).toString("latin1");
+async function openFolder(folder) {
+  const found = [];
+  for (const relative of await readdir(folder, { recursive: true })) {
+    const full = path.join(folder, relative);
+    const info = await stat(full).catch(() => null);
+    if (info?.isFile()) found.push([relative.split(path.sep).join("/"), { full, size: info.size }]);
+  }
+  return {
+    files: nameFiles(found),
+    size: (file) => file.size,
+    read: (file) => readFile(file.full),
+    close: () => {},
+  };
 }
 
-/** The chat's own text file: the one that names the most recordings, else the largest. */
-export async function readChatText(source) {
-  const texts = source.names.filter((name) => /\.txt$/i.test(name));
-  if (texts.length === 0) throw new UserError("This export holds no chat text. Export the chat again from WhatsApp and choose \"Attach media\".");
-  const recordings = source.names.filter(isRecording);
-  let best = null;
-  for (const name of texts) {
-    const text = (await source.read(name)).toString("utf8").replace(/^\uFEFF/, "");
-    const named = recordings.filter((recording) => text.includes(recording)).length;
-    if (!best || named > best.named || (named === best.named && text.length > best.text.length)) best = { name, text, named };
+async function openZip(source) {
+  if (!(await startsAsZip(source))) {
+    throw new UserError(
+      `${path.basename(source)} is not a .zip. Choose the file WhatsApp made with "Export chat", "Attach media".`,
+    );
   }
-  return best;
+  let zip;
+  try {
+    zip = await promisify(yauzl.open)(source, { lazyEntries: true, autoClose: false });
+    const entries = await readEntries(zip);
+    const openEntry = promisify(zip.openReadStream.bind(zip));
+    return {
+      files: nameFiles(entries.map((entry) => [entry.fileName, entry])),
+      size: (entry) => entry.uncompressedSize,
+      read: async (entry) => Buffer.concat(await (await openEntry(entry)).toArray()),
+      close: () => zip.close(),
+    };
+  } catch (error) {
+    zip?.close();
+    throw new UserError(
+      `${path.basename(source)} is damaged or incomplete (${error.message}). Copy it from the phone again.`,
+      { cause: error },
+    );
+  }
+}
+
+function readEntries(zip) {
+  return new Promise((resolve, reject) => {
+    const entries = [];
+    zip.on("entry", (entry) => {
+      if (!entry.fileName.endsWith("/")) entries.push(entry);
+      zip.readEntry();
+    });
+    zip.on("end", () => resolve(entries));
+    zip.on("error", reject);
+    zip.readEntry();
+  });
+}
+
+async function startsAsZip(file) {
+  const handle = await open(file);
+  try {
+    const { buffer } = await handle.read(Buffer.alloc(2), 0, 2, 0);
+    return buffer.toString("latin1") === "PK";
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Files by name, without folders, as the chat writes them. When two folders
+ * hold the same name, the one nearest the top takes it and the other keeps its
+ * whole path, so neither is lost.
+ */
+function nameFiles(found) {
+  const files = new Map();
+  const depth = (file) => file.split("/").length;
+  for (const [file, value] of [...found].sort(([a], [b]) => depth(a) - depth(b))) {
+    const name = file.split("/").at(-1);
+    // macOS adds these to a .zip it makes. They only look like recordings.
+    if (file.startsWith("__MACOSX/") || name.startsWith("._")) continue;
+    files.set(files.has(name) ? file : name, value);
+  }
+  return files;
+}
+
+/**
+ * The chat's own text: the .txt that names the most recordings, else the
+ * longest. A text this tool wrote into the folder earlier comes last.
+ */
+export async function readChatText(chat) {
+  const recordings = chat.names.filter(isRecording);
+  const texts = [];
+  for (const name of chat.names) {
+    if (!/\.txt$/i.test(name) || chat.size(name) > MAX_FILE_BYTES) continue;
+    const text = (await chat.read(name)).toString("utf8").replace(/^\uFEFF/, "");
+    texts.push({ text, written: hasTranscripts(text), named: recordingsInOrder(text, recordings).length });
+  }
+  if (texts.length === 0) {
+    throw new UserError(
+      'This export holds no chat text. Export the chat again from WhatsApp and choose "Attach media".',
+    );
+  }
+  texts.sort((a, b) => a.written - b.written || b.named - a.named || b.text.length - a.text.length);
+  return texts[0].text;
 }

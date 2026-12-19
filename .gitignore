@@ -1,6 +1,9 @@
 node_modules/
+.DS_Store
+
+# Exported chats and what this tool writes: never in the repository.
 *.zip
+*.opus
 *.txt
 *.transcripts.json
-!test/**
-.DS_Store
+!test/fixtures/*
