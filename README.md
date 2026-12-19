@@ -11,7 +11,7 @@ npx github:okandredaniel/whatsapp-voice-to-text "WhatsApp Chat with Ana.zip"
 - **Free.** No account, no API key, no minute limit.
 - **Nothing else to install.** Only [Node.js](https://nodejs.org) 20 or newer. No Python and no FFmpeg.
 - **Any phone language.** It never reads the dates or the word "attached", which WhatsApp writes differently on each phone.
-- **A stopped run goes on where it was.**
+- **A stopped run goes on where it was.** It keeps a `.transcripts.json` beside your export for that. Delete it when you are done.
 
 ## What you get
 
@@ -44,7 +44,7 @@ A text file beside your export, with the chat as WhatsApp wrote it and the words
 
 On an Apple M5, 4 minutes of voice messages took 73 seconds with `turbo` and 17 seconds with `base`. An older computer takes longer.
 
-The first run also downloads the program's own parts, about 500 MB.
+The first run also downloads the program's own parts, about 700 MB.
 
 ## What it does not do
 
@@ -60,7 +60,7 @@ I make three paid tools for the same exported chat. Each one is for a different 
 | You want | Use | Where it runs |
 |---|---|---|
 | The words of every voice message, free, and you are fine with a terminal | This repository | Your computer |
-| The whole chat as a **Word and PDF** document, with the voice messages written out and the photos in place. Nothing to install, works on a phone | [TranscribeChat](https://www.transcribechat.com) | The web. The recordings go to a transcription service and are deleted after 7 days |
+| The whole chat as a **Word and PDF** document, with the voice messages written out and the photos in place. Nothing to install, works on a phone | [TranscribeChat](https://www.transcribechat.com) | The web. The files are deleted after 7 days |
 | The chat in writing **and answers about it**: a summary, what was agreed, a chat you can search and ask | [ThreadRecap](https://www.threadrecap.com) | The web |
 | To see **how a relationship feels** in a chat: who carries it and how it changed | [VibeRecap](https://www.viberecap.com) | The web |
 
