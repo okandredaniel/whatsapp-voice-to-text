@@ -1,0 +1,17 @@
+{
+  "name": "whatsapp-voice-to-text",
+  "version": "1.0.0",
+  "description": "Transcribe every voice message of an exported WhatsApp chat at once, on your own computer. One command, no Python, no FFmpeg, no API key.",
+  "type": "module",
+  "bin": { "whatsapp-voice-to-text": "bin/cli.js" },
+  "files": ["bin", "src"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["whatsapp", "whatsapp-export", "voice-messages", "voice-notes", "transcription", "speech-to-text", "whisper", "opus", "local", "cli"],
+  "license": "MIT",
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "ogg-opus-decoder": "1.7.5",
+    "yauzl": "3.4.0"
+  }
+}

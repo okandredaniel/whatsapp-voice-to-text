@@ -1,0 +1,6 @@
+node_modules/
+*.zip
+*.txt
+*.transcripts.json
+!test/**
+.DS_Store
