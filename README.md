@@ -60,8 +60,8 @@ I make three paid tools for the same exported chat. Each one is for a different 
 | You want | Use | Where it runs |
 |---|---|---|
 | The words of every voice message, free, and you are fine with a terminal | This repository | Your computer |
-| The whole chat as a **Word and PDF** document, with the voice messages written out and the photos in place. Nothing to install, works on a phone | [TranscribeChat](https://www.transcribechat.com) | The web. The files are deleted after 7 days |
-| The chat in writing **and answers about it**: a summary, what was agreed, a chat you can search and ask | [ThreadRecap](https://www.threadrecap.com) | The web |
+| The whole chat as a **Word and PDF** document, with the voice messages written out and the photos in place. Nothing to install, works on a phone | [TranscribeChat](https://transcribechat.com/en) | The web. The files are deleted after 7 days |
+| The chat in writing **and answers about it**: a summary, what was agreed, a chat you can search and ask | [ThreadRecap](https://www.threadrecap.com/en) | The web |
 | To see **how a relationship feels** in a chat: who carries it and how it changed | [VibeRecap](https://www.viberecap.com) | The web |
 
 ## Questions
