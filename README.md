@@ -42,7 +42,7 @@ A text file beside your export, with the chat as WhatsApp wrote it and the words
 | `--language pt` | The language spoken, as two letters. Left out, it is heard from the recordings, and a chat can mix languages |
 | `--out chat.txt` | Where to write the text |
 
-On an Apple M5, 4 minutes of voice messages took 73 seconds with `turbo` and 17 seconds with `base`. An older computer takes longer.
+On an Apple M5, 4 minutes of voice messages took 95 seconds with `turbo` and 18 seconds with `base`, and an hour in 400 messages took 6 minutes with `base`. An older computer takes longer.
 
 The first run also downloads the program's own parts, about 700 MB.
 

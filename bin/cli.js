@@ -52,7 +52,7 @@ async function main() {
   }
 
   const results = await transcribeAll({
-    names, read: chat.read, decode: decodeRecording, speech, language: values.language, done,
+    names, size: chat.size, read: chat.read, decode: decodeRecording, speech, language: values.language, done,
     keep: async (name, result, count) => {
       done[name] = result;
       await writeFile(`${notes}.part`, JSON.stringify({ ...saved, [key]: done }));

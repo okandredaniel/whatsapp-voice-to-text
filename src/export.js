@@ -11,7 +11,7 @@ const RECORDING = /\.(opus|ogg|m4a|aac|mp3|amr|wav)$/i;
 
 export const isRecording = (name) => RECORDING.test(name);
 
-/** `read(name)` gives the bytes of one file; `names` holds every file name, without folders. */
+/** `read(name)` gives the bytes of one file and `size(name)` their count; `names` holds every file name, without folders. */
 export async function openExport(source) {
   const info = await stat(source).catch(() => null);
   if (!info) throw new UserError(`There is no file or folder at ${source}`);
@@ -23,7 +23,8 @@ export class UserError extends Error {}
 
 async function openFolder(folder) {
   const names = (await readdir(folder, { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name);
-  return { names, read: (name) => readFile(path.join(folder, name)), close: () => {} };
+  const sizes = new Map(await Promise.all(names.map(async (name) => [name, (await stat(path.join(folder, name))).size])));
+  return { names, size: (name) => sizes.get(name), read: (name) => readFile(path.join(folder, name)), close: () => {} };
 }
 
 async function openZip(file) {
@@ -44,6 +45,7 @@ async function openZip(file) {
   const openEntry = promisify(zip.openReadStream.bind(zip));
   return {
     names: [...entries.keys()],
+    size: (name) => entries.get(name).uncompressedSize,
     read: async (name) => Buffer.concat(await (await openEntry(entries.get(name))).toArray()),
     close: () => zip.close(),
   };
